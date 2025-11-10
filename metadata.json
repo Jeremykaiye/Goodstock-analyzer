@@ -1,0 +1,5 @@
+{
+  "name": "Goodstocks",
+  "description": "An AI-powered stock analysis application for US and Nigerian markets, providing insights, pros, cons, and a final verdict on stock viability using Google's Gemini API.",
+  "requestFramePermissions": []
+}
