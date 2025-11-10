@@ -1,91 +1,35 @@
 
-import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { analyzeStock } from './services/geminiService';
-import type { StockAnalysis, Market } from './types';
-import { StockInput } from './components/StockInput';
+import React, { useState, useCallback } from 'react';
+import { analyzeInvestment } from './services/geminiService';
+import type { InvestmentAnalysis, AssetType, Market } from './types';
+import { InvestmentInput } from './components/StockInput'; // Renamed component, not file
 import { AnalysisDisplay } from './components/AnalysisDisplay';
-import { StockChart } from './components/StockChart';
+import { InvestmentChart } from './components/StockChart'; // Renamed component, not file
 import { StatCard } from './components/StatCard';
 import { Welcome } from './components/Welcome';
 import { LoadingSpinner } from './components/LoadingSpinner';
+import { PredictionDisplay } from './components/PredictionDisplay';
 
 const App: React.FC = () => {
-  const [ticker, setTicker] = useState<string>('');
+  const [investment, setInvestment] = useState<string>('');
+  const [assetType, setAssetType] = useState<AssetType>('Stock');
   const [market, setMarket] = useState<Market>('US');
-  const [analysis, setAnalysis] = useState<StockAnalysis | null>(null);
-  const [liveData, setLiveData] = useState<Partial<StockAnalysis> | null>(null);
+  const [analysis, setAnalysis] = useState<InvestmentAnalysis | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const intervalRef = useRef<number | null>(null);
-
-  const cleanupSubscription = () => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-  };
-
-  useEffect(() => {
-    return cleanupSubscription;
-  }, []);
-
-  useEffect(() => {
-    cleanupSubscription();
-    if (analysis) {
-        setLiveData(analysis);
-        intervalRef.current = window.setInterval(() => {
-            setLiveData(prevData => {
-                if (!prevData || !prevData.currentPrice || !prevData.tradingVolume || !analysis.openingPrice) return prevData;
-
-                // Simulate price change
-                const currencySymbol = prevData.currentPrice.charAt(0);
-                const isNaira = currencySymbol === '₦';
-                const currentPriceNum = parseFloat(prevData.currentPrice.replace(/[^0-9.-]+/g, ""));
-                const fluctuation = (Math.random() - 0.5) * (currentPriceNum * 0.001);
-                const newPriceNum = Math.max(0, currentPriceNum + fluctuation);
-                const newPriceStr = `${currencySymbol}${newPriceNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-                // Simulate volume change
-                const currentVolumeNum = parseFloat(prevData.tradingVolume.replace(/[^0-9.]/g, ''));
-                const volumeMultiplier = prevData.tradingVolume.includes('M') ? 1000000 : prevData.tradingVolume.includes('k') ? 1000 : 1;
-                const newVolume = currentVolumeNum * volumeMultiplier + Math.random() * 1000;
-                const newVolumeStr = newVolume > 1000000 ? `${(newVolume / 1000000).toFixed(2)}M` : `${(newVolume / 1000).toFixed(2)}k`;
-
-                // Recalculate day's change
-                const openingPrice = analysis.openingPrice;
-                const changeNum = newPriceNum - openingPrice;
-                const changePercent = (changeNum / openingPrice) * 100;
-                const sign = changeNum >= 0 ? '+' : '-';
-                const changeStr = `${sign}${currencySymbol}${Math.abs(changeNum).toFixed(2)} (${sign}${changePercent.toFixed(2)}%)`;
-                
-                return {
-                    ...prevData,
-                    currentPrice: newPriceStr,
-                    priceChange: changeStr,
-                    tradingVolume: newVolumeStr,
-                }
-            });
-        }, 3000); // Update every 3 seconds
-    }
-    
-    return cleanupSubscription;
-
-  }, [analysis]);
-
+  const [isSubscribed, setIsSubscribed] = useState<boolean>(false);
 
   const handleAnalyze = useCallback(async () => {
-    if (!ticker) {
-      setError('Please enter a stock ticker.');
+    if (!investment) {
+      setError('Please enter an investment name, symbol, or location.');
       return;
     }
     setIsLoading(true);
     setError(null);
     setAnalysis(null);
-    setLiveData(null);
-    cleanupSubscription();
 
     try {
-      const result = await analyzeStock(ticker, market);
+      const result = await analyzeInvestment(investment, assetType, assetType === 'Stock' ? market : null);
       setAnalysis(result);
     } catch (err) {
       setError(
@@ -95,29 +39,45 @@ const App: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [ticker, market]);
+  }, [investment, assetType, market]);
 
-  const displayedData = liveData || analysis;
+  const getCurrencySymbol = () => {
+      if (!analysis || !analysis.currentPrice) return '$';
+      if (analysis.currentPrice.startsWith('₦')) return '₦';
+      return '$';
+  }
 
   return (
     <div className="min-h-screen bg-base-100 text-content-100 font-sans">
       <header className="bg-base-200/50 backdrop-blur-sm shadow-lg sticky top-0 z-10">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
           <h1 className="text-3xl font-bold text-brand-primary tracking-wider flex items-center gap-2">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8" viewBox="0 0 20 20" fill="currentColor">
               <path d="M2 10a8 8 0 018-8v8h8a8 8 0 11-16 0z" />
               <path d="M12 2.252A8.014 8.014 0 0117.748 8H12V2.252z" />
             </svg>
-            Stonk Analyzer
+            Investment Analyzer
           </h1>
+           <button
+                onClick={() => setIsSubscribed(!isSubscribed)}
+                className={`px-4 py-2 text-sm font-bold rounded-md transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-base-200 focus:ring-brand-primary ${
+                    isSubscribed
+                    ? 'bg-success text-white'
+                    : 'bg-brand-primary hover:bg-brand-secondary text-white'
+                }`}
+            >
+                {isSubscribed ? 'Premium Active ✓' : 'Subscribe Now'}
+            </button>
         </div>
       </header>
 
       <main className="container mx-auto p-4 sm:p-6 lg:p-8">
         <div className="bg-base-200 rounded-lg shadow-xl p-6 mb-8">
-          <StockInput
-            ticker={ticker}
-            setTicker={setTicker}
+          <InvestmentInput
+            investment={investment}
+            setInvestment={setInvestment}
+            assetType={assetType}
+            setAssetType={setAssetType}
             market={market}
             setMarket={setMarket}
             onAnalyze={handleAnalyze}
@@ -136,29 +96,39 @@ const App: React.FC = () => {
 
         {!isLoading && !analysis && !error && <Welcome />}
 
-        {analysis && displayedData && (
+        {analysis && (
           <div className="space-y-8">
             <div className="text-center">
-                <h2 className="text-4xl font-extrabold text-content-100">{analysis.stockName} ({analysis.ticker.toUpperCase()})</h2>
-                <p className="text-lg text-content-200">{analysis.exchange}</p>
+                <h2 className="text-4xl font-extrabold text-content-100">{analysis.investmentName} ({analysis.symbol.toUpperCase()})</h2>
+                <p className="text-lg text-content-200">{analysis.market}</p>
             </div>
             
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                <StatCard title="Current Price" value={displayedData.currentPrice || ''} isLive={true} />
-                <StatCard title="Day's Change" value={displayedData.priceChange || ''} isChange={true} isLive={true} />
-                <StatCard title="Trading Volume" value={displayedData.tradingVolume || ''} isLive={true} />
-                <StatCard title="52-Week High" value={analysis.fiftyTwoWeekHigh} />
-                <StatCard title="52-Week Low" value={analysis.fiftyTwoWeekLow} />
+                {analysis.currentPrice && <StatCard title="Current Price" value={analysis.currentPrice} />}
+                {analysis.priceChange && <StatCard title="Day's Change" value={analysis.priceChange} isChange={true} />}
+                {analysis.keyMetrics.map(metric => (
+                    <StatCard key={metric.title} title={metric.title} value={metric.value} />
+                ))}
             </div>
 
-            <div className="bg-base-200 rounded-lg shadow-xl p-4 sm:p-6">
-              <h3 className="text-2xl font-bold mb-4 text-brand-primary">30-Day Price Trend</h3>
-              <StockChart data={analysis.historicalData} />
-            </div>
+            {analysis.historicalData && analysis.historicalData.length > 0 && (
+                <div className="bg-base-200 rounded-lg shadow-xl p-4 sm:p-6">
+                    <h3 className="text-2xl font-bold mb-4 text-brand-primary">30-Day Price Trend</h3>
+                    <InvestmentChart data={analysis.historicalData} currencySymbol={getCurrencySymbol()} />
+                </div>
+            )}
 
             <div className="bg-base-200 rounded-lg shadow-xl p-4 sm:p-6">
                 <AnalysisDisplay analysis={analysis} />
             </div>
+
+            {analysis.prediction && (
+                <PredictionDisplay
+                    prediction={analysis.prediction}
+                    isSubscribed={isSubscribed}
+                    onSubscribe={() => setIsSubscribed(true)}
+                />
+            )}
           </div>
         )}
       </main>

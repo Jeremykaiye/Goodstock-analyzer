@@ -1,6 +1,5 @@
-// Fix: Import React to resolve the 'Cannot find namespace 'JSX'' error.
 import React from 'react';
-import type { StockAnalysis } from '../types';
+import type { InvestmentAnalysis } from '../types';
 
 const VerdictPill: React.FC<{ verdict: string }> = ({ verdict }) => {
     const baseClasses = "px-6 py-2 text-xl font-bold rounded-full shadow-lg";
@@ -16,8 +15,11 @@ const VerdictPill: React.FC<{ verdict: string }> = ({ verdict }) => {
             colorClasses = 'bg-danger/80 text-white';
             break;
         case 'hold':
-        default:
+        case 'speculative':
             colorClasses = 'bg-yellow-500/80 text-white';
+            break;
+        default:
+            colorClasses = 'bg-gray-500/80 text-white';
             break;
     }
 
@@ -44,7 +46,7 @@ const AnalysisSection: React.FC<{ title: string; items: string[]; icon: JSX.Elem
     )
 }
 
-export const AnalysisDisplay: React.FC<{ analysis: StockAnalysis }> = ({ analysis }) => {
+export const AnalysisDisplay: React.FC<{ analysis: InvestmentAnalysis }> = ({ analysis }) => {
   return (
     <div className="space-y-8">
       <div className="text-center p-6 bg-base-100 rounded-lg flex flex-col items-center gap-4">
